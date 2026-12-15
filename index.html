@@ -34,21 +34,51 @@ const buttons=document.querySelectorAll('button');buttons.forEach((b,i)=>b.oncli
 (()=>{
  window.addEventListener('hashchange',()=>location.reload());
  const key=location.hash.slice(6);
- if(!location.hash.startsWith('#rsvp=')||!/^[a-f0-9]{48}$/.test(key))return;
+ const team=location.hash.startsWith('#team=');
+ if((!team&&!location.hash.startsWith('#rsvp='))||!/^[a-f0-9]{48}$/.test(key))return;
  const message=document.createElement('p');
  message.role='status';games.before(message);
+ const bar=document.createElement('div');
+ bar.style.cssText='display:flex;gap:12px;flex-wrap:wrap;align-items:center';
+ message.before(bar);
+ const select=document.createElement('select'), bulk=document.createElement('button');
+ select.style.cssText='padding:12px;font-size:1rem;border-radius:9px;background:white;color:#281549';
+ select.setAttribute('aria-label','Select or switch player');
+ bulk.style.cssText='background:#5025ac;color:white;border-radius:9px;padding:14px';
+ bulk.textContent='IN for all remaining games';
+ bulk.hidden=true;
+ if(team)bar.append(select);
+ bar.append(bulk);
+ let player='';
+ try{if(team)player=localStorage.getItem('dawgs2027name')||''}catch{}
+ select.onchange=()=>{
+ player=select.value;
+ try{localStorage.setItem('dawgs2027name',player)}catch{}
+ panels.forEach(p=>p.replaceChildren());bulk.hidden=true;sync()
+ };
  const choices=['IN','OUT','MAYBE'];
  let busy=false;
  const panels=[...games.children].map(row=>{
  const box=document.createElement('div');box.style.cssText='padding:8px 16px 16px;border-bottom:1px solid #ddd';row.after(box);return box});
  async function sync(game,status){
- if(busy)return;busy=true;
+ if(busy)return;busy=true;select.disabled=bulk.disabled=true;
  message.textContent=status?'Saving…':'Checking availability…';
  games.querySelectorAll('button').forEach(b=>b.disabled=true);
  try{
- const response=await fetch('https://script.google.com/macros/s/AKfycbzaKkYeuJwS5ixvpinVtAOpJZI5H3hSq2COBsXMZdgDRwz4MsRhHLwT30IE51T9lj3f/exec',{method:'POST',body:JSON.stringify({key,game,status}),credentials:'omit',signal:AbortSignal.timeout(25000)});
+ const response=await fetch('https://script.google.com/macros/s/AKfycbzaKkYeuJwS5ixvpinVtAOpJZI5H3hSq2COBsXMZdgDRwz4MsRhHLwT30IE51T9lj3f/exec',{method:'POST',body:JSON.stringify({key,game,status,player}),credentials:'omit',signal:AbortSignal.timeout(25000)});
  const result=await response.json();
- if(!result||!response.ok)throw Error();
+ if(!result||!response.ok){if(team&&player&&!status){player='';setTimeout(()=>sync(),100);return}throw Error()}
+ if(team){
+ select.replaceChildren(new Option('Select your name',''),...result.roster.map(p=>new Option(p,p)));
+ select.value=player;
+ }
+ if(!result.name){message.textContent='Choose your name to RSVP. This browser will remember you.';return}
+ const future=j=>Date.parse(data[j][3])>Date.now();
+ bulk.hidden=!data.some((g,j)=>future(j)&&result.mine[j]!=='IN');
+ bulk.onclick=()=>{
+ const overrides=data.filter((g,j)=>future(j)&&['OUT','MAYBE'].includes(result.mine[j])).map(g=>g[0]);
+ if(!overrides.length||confirm('Replace OUT or MAYBE with IN for '+overrides.join(', ')+'?'))sync('all','IN');
+ };
  message.textContent=result.name+' • '+(status?'Response saved':'Select your availability below');
  panels.forEach((box,j)=>{
  const [yes,no,maybe]=result.counts[j];
@@ -62,14 +92,17 @@ const buttons=document.querySelectorAll('button');buttons.forEach((b,i)=>b.oncli
  button.onclick=()=>sync(j,s);box.append(button);
  });
  const totals=document.createElement('div');
- totals.style.color=yes>=6?'#156542':yes>=4?'#855500':'#a12b30';
- totals.textContent=yes+' in · '+no+' out · '+maybe+' maybe · '+(12-yes-no-maybe)+' pending';
- box.append(totals);
+ totals.style.fontWeight='bold';
+ totals.style.color=yes>=9?'#174eb3':yes>=6?'#156542':yes>=4?'#855500':'#a12b30';
+ totals.textContent=(yes<4?'Forfeit risk':yes<6?'Need more players':yes<9?'Good to go':'Full squad')+' · '+yes+' in · '+no+' out · '+maybe+' maybe · '+(12-yes-no-maybe)+' pending';
+ const list=document.createElement('div');
+ list.textContent='Playing · '+(result.confirmed[j].join(', ')||'Nobody confirmed yet');
+ box.append(totals,list);
  });
  }catch{
  message.textContent='Could not confirm availability. Check your personal link and reload.';
  if(status)alert('Save unconfirmed. Reload to check your response.');
- }finally{busy=false;games.querySelectorAll('button').forEach(b=>b.disabled=false)}
+ }finally{busy=false;select.disabled=bulk.disabled=false;games.querySelectorAll('button').forEach(b=>b.disabled=false)}
  }
  sync();document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
  setInterval(()=>{if(!document.hidden)sync()},120000);
