@@ -94,7 +94,7 @@ const buttons=document.querySelectorAll('button');buttons.forEach((b,i)=>b.oncli
  const totals=document.createElement('div');
  totals.style.fontWeight='bold';
  totals.style.color=yes>=9?'#174eb3':yes>=6?'#156542':yes>=4?'#855500':'#a12b30';
- totals.textContent=(yes<4?'Forfeit risk':yes<6?'Need more players':yes<9?'Good to go':'Full squad')+' · '+yes+' in · '+no+' out · '+maybe+' maybe · '+(12-yes-no-maybe)+' pending';
+ totals.textContent=(yes<4?'Forfeit risk':yes<6?'Need more players':yes<9?'Good to go':'Full squad')+' · '+yes+' in · '+no+' out · '+maybe+' maybe · '+(13-yes-no-maybe)+' pending';
  const list=document.createElement('div');
  list.textContent='Playing · '+(result.confirmed[j].join(', ')||'Nobody confirmed yet');
  box.append(totals,list);
